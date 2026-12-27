@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AngelParrot Aviary ERP</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f4f7f6; --card: #ffffff; --primary: #1f7a5c; --primary-hover: #165e46;
+    --primary-light: #e6f4ef; --text: #1c2824; --muted: #5c6f68; --border: #dce4e0;
+    --danger: #c0392b; --warn: #d97706; --blue: #2563eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 14px; line-height: 1.5; }
+  .container { max-width: 1280px; margin: 0 auto; }
+
+  /* Auth & Config Banner */
+  .auth-box { max-width: 420px; margin: 60px auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); }
+  .auth-box h1 { color: var(--primary); font-size: 1.4rem; margin-bottom: 6px; }
+  .auth-box p { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.875rem; background: #fff; color: var(--text); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+  /* Header & Tabs */
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+  header h1 { font-size: 1.4rem; color: var(--primary); }
+  header .sub { font-size: 0.8rem; color: var(--muted); }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { cursor: pointer; border: none; border-radius: 8px; padding: 8px 13px; font-size: 0.85rem; font-weight: 500; transition: 0.15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--primary-light); border-color: var(--primary); }
+  .btn-danger { background: #fff; color: var(--danger); border: 1px solid #f0c0bb; padding: 4px 8px; font-size: 0.78rem; }
+  .btn-sm { padding: 4px 9px; font-size: 0.78rem; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .tab { background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 8px; font-weight: 500; }
+  .tab.active { background: var(--primary); color: #fff; }
+  .tab:hover:not(.active) { background: var(--primary-light); color: var(--primary); }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi-label { font-size: 0.78rem; color: var(--muted); }
+  .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+  .kpi-val.green { color: var(--primary); }
+  .kpi-val.red { color: var(--danger); }
+  .kpi-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .card h2 { font-size: 1rem; color: var(--text); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .filters > * { flex: 1; min-width: 130px; max-width: 220px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { background: #f8faf9; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: #f4f8f6; }
+
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 0.74rem; font-weight: 500; }
+  .b-sold { background: #e6f4ef; color: #1f7a5c; }
+  .b-in_stock { background: #dbeafe; color: #1d4ed8; }
+  .b-breeder { background: #f3e8ff; color: #6b21a8; }
+  .b-deceased { background: #fee2e2; color: #b91c1c; }
+  .b-pending_review { background: #fef3c7; color: #b45309; }
+  .b-income { background: #e6f4ef; color: #1f7a5c; }
+  .b-expense { background: #fee2e2; color: #b91c1c; }
+
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; padding: 14px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto; }
+  .modal h3 { margin-bottom: 14px; font-size: 1.08rem; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .full { grid-column: 1 / -1; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .empty { text-align: center; padding: 26px; color: var(--muted); }
+  .hidden { display: none !important; }
+  .hint { font-size: 0.78rem; color: var(--muted); background: #f8faf9; border: 1px dashed var(--border); padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<!-- 1. 配置/登录页面 -->
+<div id="authView" class="auth-box hidden">
+  <h1>AngelParrot Aviary ERP</h1>
+  <p>云端多设备实时同步 · 首次使用请登录你的 Supabase 账号</p>
+  <div id="configWarning" class="hint hidden">
+    检测到尚未填写 <b>SUPABASE_URL</b> 和 <b>SUPABASE_ANON_KEY</b>。你可以用文本编辑器打开本文件，在顶部 &lt;script&gt; 里填好这两个参数后再上传到 GitHub Pages。
+  </div>
+  <div class="field"><label>邮箱 (Email)</label><input type="email" id="loginEmail" placeholder="your@email.com"></div>
+  <div class="field"><label>密码 (Password)</label><input type="password" id="loginPass" placeholder="••••••••"></div>
+  <button class="btn-primary" style="width:100%;" onclick="handleLogin()">登录</button>
+  <div id="authErr" style="color:var(--danger);font-size:0.8rem;margin-top:8px;"></div>
+</div>
+
+<!-- 2. 主应用界面 -->
+<div id="appView" class="container hidden">
+  <header>
+    <div>
+      <h1>AngelParrot Aviary ERP</h1>
+      <div class="sub">云端 PostgreSQL 实时同步 · 乐观锁防覆盖 · 多设备共享</div>
+    </div>
+    <div class="btn-group">
+      <button class="btn-outline" onclick="refreshAll()">刷新数据</button>
+      <button class="btn-outline" onclick="exportAllCSV()">导出全量 CSV 备份</button>
+      <button class="btn-outline" onclick="handleLogout()">退出登录</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="dashboard" onclick="switchTab('dashboard')">总览仪表盘</button>
+    <button class="tab" data-tab="birds" onclick="switchTab('birds')">鸟只档案与销售</button>
+    <button class="tab" data-tab="vendors" onclick="switchTab('vendors')">Vendor 对比与批次</button>
+    <button class="tab" data-tab="transactions" onclick="switchTab('transactions')">收支总账 (用品/粮/杂费)</button>
+    <button class="tab" data-tab="boarding" onclick="switchTab('boarding')">寄养记录</button>
+  </div>
+
+  <!-- Tab 1: Dashboard -->
+  <section id="tab-dashboard">
+    <div class="kpi-grid" id="dashKpis"></div>
+    <div class="card">
+      <div class="card-head"><h2>供应商 (Vendor) 汇总对比</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Vendor</th><th>状态</th><th class="num">总进货</th><th class="num">已售</th>
+              <th class="num">待核对</th><th class="num">损耗</th><th class="num">总成本 ($)</th>
+              <th class="num">已售营收 ($)</th><th class="num">已实现毛利 ($)</th>
+            </tr>
+          </thead>
+          <tbody id="dashVendorBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Birds -->
+  <section id="tab-birds" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2>鸟只全生命周期管理</h2>
+        <button class="btn-primary" onclick="openBirdModal()">+ 新增鸟只</button>
+      </div>
+      <div class="filters">
+        <select id="bfVendor" onchange="renderBirds()"><option value="all">全部 Vendor</option></select>
+        <select id="bfStatus" onchange="renderBirds()">
+          <option value="all">全部状态</option>
+          <option value="in_stock">in_stock (待售)</option>
+          <option value="sold">sold (已售)</option>
+          <option value="breeder">breeder (留种)</option>
+          <option value="deceased">deceased (损耗)</option>
+          <option value="pending_review">pending_review (待核对)</option>
+        </select>
+        <input type="text" id="bfSearch" placeholder="搜索品种/羽色/脚环号..." oninput="renderBirds()">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>来源/Vendor</th><th>品种</th><th>羽色/变异</th><th>性别</th><th>状态</th>
+              <th>进货/孵化日</th><th>售出日</th><th class="num">鸟商价</th><th class="num">平摊运费</th>
+              <th class="num">成交价</th><th class="num">净毛利</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="birdsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Vendors & Batches -->
+  <section id="tab-vendors" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2>采购批次与运费自动分摊</h2>
+        <button class="btn-primary" onclick="openBatchModal()">+ 新增采购批次(分摊运费)</button>
+      </div>
+      <div class="hint">填写这一批进货的<b>总运费/航空箱/机票</b>和<b>鸟只数量</b>，系统会自动算出每只鸟应平摊的运费。</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>采购日期</th><th>Vendor</th><th class="num">总只数</th><th class="num">总运费 ($)</th><th class="num">单只平摊 ($)</th><th>备注</th></tr>
+          </thead>
+          <tbody id="batchesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 4: Transactions -->
+  <section id="tab-transactions" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2>收支总账（玩具 / 笼子 / 粮食 / 医疗 / 杂费）</h2>
+        <button class="btn-primary" onclick="openTxModal()">+ 新增一笔流水</button>
+      </div>
+      <div class="filters">
+        <select id="tfType" onchange="renderTx()">
+          <option value="all">全部方向</option>
+          <option value="income">收入 (Income)</option>
+          <option value="expense">支出 (Expense)</option>
+        </select>
+        <select id="tfCat" onchange="renderTx()">
+          <option value="all">全部类别</option>
+          <option value="bird_sale">卖鸟</option>
+          <option value="supply_sale">卖用品/玩具/粮</option>
+          <option value="sitter">寄养收入</option>
+          <option value="feed_vet">日常鸟粮/垫料/医疗</option>
+          <option value="shipping_fee">运费/航空箱</option>
+          <option value="other">其他</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>日期</th><th>方向</th><th>类别</th><th>品名/说明</th><th class="num">金额 ($)</th><th class="num">成本 ($)</th><th class="num">利润 ($)</th><th>操作</th></tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 5: Boarding -->
+  <section id="tab-boarding" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2>寄养记录 (Sitter)</h2>
+        <button class="btn-primary" onclick="openBoardModal()">+ 新增寄养</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>入住日期</th><th>寄养鸟信息</th><th class="num">总价 ($)</th><th>备注</th></tr>
+          </thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Modal: Bird -->
+<div class="modal-backdrop" id="birdModal">
+  <div class="modal">
+    <h3 id="bmTitle">新增鸟只</h3>
+    <div class="form-grid">
+      <div class="field"><label>来源类型</label>
+        <select id="bSource"><option value="self_bred">自繁 (self_bred)</option><option value="vendor">外购 (vendor)</option><option value="vendor_replacement">供应商补发/赠送</option></select>
+      </div>
+      <div class="field"><label>供应商 (Vendor)</label><select id="bVendor"></select></div>
+      <div class="field"><label>品种 (Species)</label><input id="bSpecies" placeholder="Conure / Quaker / Budgie"></div>
+      <div class="field"><label>羽色/变异</label><input id="bColor" placeholder="Pineapple / Violet"></div>
+      <div class="field"><label>性别</label>
+        <select id="bGender"><option value="Unknown">Unknown</option><option value="Male">Male</option><option value="Female">Female</option></select>
+      </div>
+      <div class="field"><label>状态 (Status)</label>
+        <select id="bStatus">
+          <option value="in_stock">in_stock (在养待售)</option><option value="sold">sold (已售出)</option>
+          <option value="breeder">breeder (留种)</option><option value="deceased">deceased (损耗/死亡)</option>
+          <option value="pending_review">pending_review (待核对)</option>
+        </select>
+      </div>
+      <div class="field"><label>进货/孵化日期</label><input type="date" id="bAcqDate"></div>
+      <div class="field"><label>售出日期</label><input type="date" id="bSoldDate"></div>
+      <div class="field"><label>鸟商单价 ($)</label><input type="number" step="0.01" id="bCost" value="0"></div>
+      <div class="field"><label>平摊运费 ($)</label><input type="number" step="0.01" id="bShip" value="0"></div>
+      <div class="field"><label>标价/挂牌价 ($)</label><input type="number" step="0.01" id="bAsk"></div>
+      <div class="field"><label>实际成交价 ($)</label><input type="number" step="0.01" id="bSoldPrice"></div>
+      <div class="field full"><label>备注 / AACC脚环号</label><input id="bNotes"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('birdModal')">取消</button>
+      <button class="btn-primary" onclick="saveBird()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Batch -->
+<div class="modal-backdrop" id="batchModal">
+  <div class="modal">
+    <h3>新增采购批次（运费自动分摊）</h3>
+    <div class="form-grid">
+      <div class="field"><label>Vendor</label><select id="baVendor"></select></div>
+      <div class="field"><label>采购日期</label><input type="date" id="baDate"></div>
+      <div class="field"><label>本批鸟只总数</label><input type="number" id="baCount" value="1" oninput="calcPerBird()"></div>
+      <div class="field"><label>本批总运费/航空箱 ($)</label><input type="number" step="0.01" id="baShip" value="0" oninput="calcPerBird()"></div>
+      <div class="field full"><div class="hint" id="baPreview">单只平摊运费：$0.00</div></div>
+      <div class="field full"><label>备注</label><input id="baNotes"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('batchModal')">取消</button>
+      <button class="btn-primary" onclick="saveBatch()">保存批次</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Transaction -->
+<div class="modal-backdrop" id="txModal">
+  <div class="modal">
+    <h3>新增收支流水</h3>
+    <div class="form-grid">
+      <div class="field"><label>日期</label><input type="date" id="tDate"></div>
+      <div class="field"><label>方向</label>
+        <select id="tType"><option value="expense">支出 (Expense)</option><option value="income">收入 (Income)</option></select>
+      </div>
+      <div class="field"><label>类别</label>
+        <select id="tCat">
+          <option value="feed_vet">日常鸟粮/垫料/医疗</option>
+          <option value="shipping_fee">运费/航空箱</option>
+          <option value="supply_sale">卖玩具/笼子/粮</option>
+          <option value="supply_purchase">进玩具/用品库存</option>
+          <option value="bird_sale">卖鸟</option>
+          <option value="sitter">寄养收入</option>
+          <option value="other">其他</option>
+        </select>
+      </div>
+      <div class="field"><label>金额 ($)</label><input type="number" step="0.01" id="tAmt"></div>
+      <div class="field"><label>对应成本 ($，支出填0)</label><input type="number" step="0.01" id="tCost" value="0"></div>
+      <div class="field"><label>品名/摘要</label><input id="tName" placeholder="如：买NutriBird奶粉、卖出Carrier bag"></div>
+      <div class="field full"><label>备注</label><input id="tNotes"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('txModal')">取消</button>
+      <button class="btn-primary" onclick="saveTx()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Boarding -->
+<div class="modal-backdrop" id="boardModal">
+  <div class="modal">
+    <h3>新增寄养记录</h3>
+    <div class="form-grid">
+      <div class="field"><label>入住日期</label><input type="date" id="bdDate"></div>
+      <div class="field"><label>总价 ($)</label><input type="number" step="0.01" id="bdPrice"></div>
+      <div class="field full"><label>寄养鸟信息</label><input id="bdPet" placeholder="如：Lovebird 一对，一黄一绿"></div>
+      <div class="field full"><label>备注</label><input id="bdNotes"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('boardModal')">取消</button>
+      <button class="btn-primary" onclick="saveBoard()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// 请在此处填入你的 Supabase 项目配置 (Settings -> API)
+// =====================================================================
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+const isConfigured = SUPABASE_URL && !SUPABASE_URL.includes('YOUR_SUPABASE');
+const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+let state = { vendors: [], birds: [], batches: [], txs: [], boardings: [] };
+let editingBird = null;
+
+function fmt(n) { return '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+function vendorName(id) { const v = state.vendors.find(x => x.id === id); return v ? v.name : '自繁/未知'; }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+async function init() {
+  if (!isConfigured) {
+    document.getElementById('authView').classList.remove('hidden');
+    document.getElementById('configWarning').classList.remove('hidden');
+    return;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) showApp();
+  else document.getElementById('authView').classList.remove('hidden');
+}
+
+async function handleLogin() {
+  if (!isConfigured) return alert('请先在 index.html 顶部填入你的 SUPABASE_URL 和 SUPABASE_ANON_KEY');
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPass').value;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) document.getElementById('authErr').textContent = '登录失败：' + error.message;
+  else showApp();
+}
+
+async function handleLogout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+async function showApp() {
+  document.getElementById('authView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  await refreshAll();
+}
+
+async function refreshAll() {
+  const [v, b, ba, t, bd] = await Promise.all([
+    sb.from('vendors').select('*').order('name'),
+    sb.from('birds').select('*').order('created_at', { ascending: false }),
+    sb.from('purchase_batches').select('*').order('purchase_date', { ascending: false }),
+    sb.from('transactions').select('*').order('tx_date', { ascending: false }),
+    sb.from('boarding_records').select('*').order('check_in_date', { ascending: false }),
+  ]);
+  state.vendors = v.data || [];
+  state.birds = b.data || [];
+  state.batches = ba.data || [];
+  state.txs = t.data || [];
+  state.boardings = bd.data || [];
+  fillVendorSelects();
+  renderAll();
+}
+
+function fillVendorSelects() {
+  const opts = state.vendors.map(v => `<option value="${v.id}">${v.name}${v.is_active ? '' : ' (已停)'}</option>`).join('');
+  document.getElementById('bfVendor').innerHTML = '<option value="all">全部 Vendor</option>' + opts;
+  document.getElementById('bVendor').innerHTML = opts;
+  document.getElementById('baVendor').innerHTML = opts;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === name));
+  ['dashboard','birds','vendors','transactions','boarding'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+}
+
+function renderAll() {
+  renderDashboard();
+  renderBirds();
+  renderBatches();
+  renderTx();
+  renderBoard();
+}
+
+function renderDashboard() {
+  const soldBirds = state.birds.filter(b => b.status === 'sold');
+  const deceased = state.birds.filter(b => b.status === 'deceased');
+  const birdProfit = soldBirds.reduce((s, b) => s + (Number(b.sold_price)||0) - (Number(b.purchase_cost)||0) - (Number(b.shipping_cost_allocated)||0), 0);
+  const lossCost = deceased.reduce((s, b) => s + (Number(b.purchase_cost)||0) + (Number(b.shipping_cost_allocated)||0), 0);
+  const expenseTx = state.txs.filter(t => t.tx_type === 'expense').reduce((s, t) => s + (Number(t.amount)||0), 0);
+  const nonBirdProfit = state.txs.filter(t => t.tx_type === 'income' && t.category !== 'bird_sale').reduce((s, t) => s + (Number(t.amount)||0) - (Number(t.cost_basis)||0), 0);
+  const netProfit = birdProfit + nonBirdProfit - lossCost - expenseTx;
+
+  document.getElementById('dashKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">鸟只已售毛利</div><div class="kpi-val green">${fmt(birdProfit)}</div><div class="kpi-sub">已售 ${soldBirds.length} 只</div></div>
+    <div class="kpi-card"><div class="kpi-label">用品/寄养等毛利</div><div class="kpi-val green">${fmt(nonBirdProfit)}</div><div class="kpi-sub">来自总账流水</div></div>
+    <div class="kpi-card"><div class="kpi-label">鸟只损耗 + 日常支出</div><div class="kpi-val red">-${fmt(lossCost + expenseTx)}</div><div class="kpi-sub">死亡 ${deceased.length} 只 (${fmt(lossCost)})</div></div>
+    <div class="kpi-card"><div class="kpi-label">真实综合净利</div><div class="kpi-val green">${fmt(netProfit)}</div><div class="kpi-sub">已扣除运费/损耗/开销</div></div>
+  `;
+
+  document.getElementById('dashVendorBody').innerHTML = state.vendors.map(v => {
+    const vb = state.birds.filter(b => b.vendor_id === v.id);
+    const s = vb.filter(b => b.status === 'sold');
+    const d = vb.filter(b => b.status === 'deceased');
+    const p = vb.filter(b => b.status === 'pending_review');
+    const cost = vb.reduce((sum, b) => sum + (Number(b.purchase_cost)||0) + (Number(b.shipping_cost_allocated)||0), 0);
+    const rev = s.reduce((sum, b) => sum + (Number(b.sold_price)||0), 0);
+    const prof = s.reduce((sum, b) => sum + (Number(b.sold_price)||0) - (Number(b.purchase_cost)||0) - (Number(b.shipping_cost_allocated)||0), 0);
+    return `<tr>
+      <td><b>${v.name}</b></td>
+      <td>${v.is_active ? '<span class="badge b-sold">活跃</span>' : '<span class="badge b-pending_review">归档</span>'}</td>
+      <td class="num">${vb.length}</td><td class="num">${s.length}</td>
+      <td class="num">${p.length}</td><td class="num">${d.length}</td>
+      <td class="num">${fmt(cost)}</td><td class="num">${fmt(rev)}</td>
+      <td class="num" style="font-weight:600;color:${prof>=0?'var(--primary)':'var(--danger)'}">${fmt(prof)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="9" class="empty">暂无数据</td></tr>';
+}
+
+function renderBirds() {
+  const vf = document.getElementById('bfVendor').value;
+  const sf = document.getElementById('bfStatus').value;
+  const q = document.getElementById('bfSearch').value.trim().toLowerCase();
+  const list = state.birds.filter(b => {
+    if (vf !== 'all' && b.vendor_id !== vf) return false;
+    if (sf !== 'all' && b.status !== sf) return false;
+    if (q && !`${b.species} ${b.mutation_color} ${b.band_id} ${b.notes}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('birdsBody').innerHTML = list.map(b => {
+    const landed = (Number(b.purchase_cost)||0) + (Number(b.shipping_cost_allocated)||0);
+    const prof = b.status === 'sold' ? ((Number(b.sold_price)||0) - landed) : null;
+    return `<tr>
+      <td>${vendorName(b.vendor_id)}</td><td>${b.species}</td><td>${b.mutation_color || '-'}</td><td>${b.gender || '-'}</td>
+      <td><span class="badge b-${b.status}">${b.status}</span></td>
+      <td>${b.acquired_or_hatch_date || '-'}</td><td>${b.sold_date || '-'}</td>
+      <td class="num">${fmt(b.purchase_cost)}</td><td class="num">${fmt(b.shipping_cost_allocated)}</td>
+      <td class="num">${b.sold_price != null ? fmt(b.sold_price) : '-'}</td>
+      <td class="num" style="font-weight:600;color:var(--primary)">${prof != null ? fmt(prof) : '-'}</td>
+      <td><button class="btn-outline btn-sm" onclick="openBirdModal('${b.id}')">编辑</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="12" class="empty">没有匹配的鸟只记录</td></tr>';
+}
+
+function openBirdModal(id = null) {
+  editingBird = id ? state.birds.find(x => x.id === id) : null;
+  document.getElementById('bmTitle').textContent = editingBird ? '编辑鸟只（含乐观锁保护）' : '新增鸟只';
+  const b = editingBird || {};
+  document.getElementById('bSource').value = b.source_type || 'vendor';
+  if (b.vendor_id) document.getElementById('bVendor').value = b.vendor_id;
+  document.getElementById('bSpecies').value = b.species || '';
+  document.getElementById('bColor').value = b.mutation_color || '';
+  document.getElementById('bGender').value = b.gender || 'Unknown';
+  document.getElementById('bStatus').value = b.status || 'in_stock';
+  document.getElementById('bAcqDate').value = b.acquired_or_hatch_date || '';
+  document.getElementById('bSoldDate').value = b.sold_date || '';
+  document.getElementById('bCost').value = b.purchase_cost ?? 0;
+  document.getElementById('bShip').value = b.shipping_cost_allocated ?? 0;
+  document.getElementById('bAsk').value = b.asking_price ?? '';
+  document.getElementById('bSoldPrice').value = b.sold_price ?? '';
+  document.getElementById('bNotes').value = b.notes || '';
+  document.getElementById('birdModal').classList.add('open');
+}
+
+async function saveBird() {
+  const payload = {
+    source_type: document.getElementById('bSource').value,
+    vendor_id: document.getElementById('bVendor').value || null,
+    species: document.getElementById('bSpecies').value.trim(),
+    mutation_color: document.getElementById('bColor').value.trim() || null,
+    gender: document.getElementById('bGender').value,
+    status: document.getElementById('bStatus').value,
+    acquired_or_hatch_date: document.getElementById('bAcqDate').value || null,
+    sold_date: document.getElementById('bSoldDate').value || null,
+    purchase_cost: parseFloat(document.getElementById('bCost').value) || 0,
+    shipping_cost_allocated: parseFloat(document.getElementById('bShip').value) || 0,
+    asking_price: document.getElementById('bAsk').value ? parseFloat(document.getElementById('bAsk').value) : null,
+    sold_price: document.getElementById('bSoldPrice').value ? parseFloat(document.getElementById('bSoldPrice').value) : null,
+    notes: document.getElementById('bNotes').value.trim() || null,
+  };
+  if (!payload.species) return alert('请填写品种');
+  if (editingBird) {
+    // 乐观锁更新：比对 version
+    const { data, error } = await sb.from('birds')
+      .update({ ...payload, version: editingBird.version + 1 })
+      .eq('id', editingBird.id)
+      .eq('version', editingBird.version)
+      .select();
+    if (error) return alert('保存失败：' + error.message);
+    if (!data || data.length === 0) return alert('并发冲突提醒：这条记录刚才已被其他设备修改过，请点击右上角「刷新数据」后再编辑。');
+  } else {
+    const { error } = await sb.from('birds').insert(payload);
+    if (error) return alert('新增失败：' + error.message);
+  }
+  closeModal('birdModal');
+  await refreshAll();
+}
+
+function renderBatches() {
+  document.getElementById('batchesBody').innerHTML = state.batches.map(ba => {
+    const per = ba.total_birds_count > 0 ? ba.shipping_cost / ba.total_birds_count : 0;
+    return `<tr>
+      <td>${ba.purchase_date}</td><td>${vendorName(ba.vendor_id)}</td>
+      <td class="num">${ba.total_birds_count}</td><td class="num">${fmt(ba.shipping_cost)}</td>
+      <td class="num" style="font-weight:600;color:var(--primary)">${fmt(per)}</td><td>${ba.notes || '-'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">暂无采购批次记录</td></tr>';
+}
+
+function openBatchModal() {
+  document.getElementById('baDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('baCount').value = 1;
+  document.getElementById('baShip').value = 0;
+  document.getElementById('baNotes').value = '';
+  calcPerBird();
+  document.getElementById('batchModal').classList.add('open');
+}
+function calcPerBird() {
+  const c = Math.max(1, parseInt(document.getElementById('baCount').value) || 1);
+  const s = parseFloat(document.getElementById('baShip').value) || 0;
+  document.getElementById('baPreview').textContent = `单只平摊运费：$${(s/c).toFixed(2)}`;
+}
+async function saveBatch() {
+  const { error } = await sb.from('purchase_batches').insert({
+    vendor_id: document.getElementById('baVendor').value || null,
+    purchase_date: document.getElementById('baDate').value,
+    total_birds_count: parseInt(document.getElementById('baCount').value) || 0,
+    shipping_cost: parseFloat(document.getElementById('baShip').value) || 0,
+    notes: document.getElementById('baNotes').value.trim() || null
+  });
+  if (error) return alert('保存失败：' + error.message);
+  closeModal('batchModal');
+  await refreshAll();
+}
+
+function renderTx() {
+  const tf = document.getElementById('tfType').value;
+  const cf = document.getElementById('tfCat').value;
+  const list = state.txs.filter(t => (tf==='all'||t.tx_type===tf) && (cf==='all'||t.category===cf));
+  document.getElementById('txBody').innerHTML = list.map(t => {
+    const prof = t.tx_type === 'income' ? ((Number(t.amount)||0) - (Number(t.cost_basis)||0)) : -(Number(t.amount)||0);
+    return `<tr>
+      <td>${t.tx_date}</td>
+      <td><span class="badge b-${t.tx_type}">${t.tx_type==='income'?'收入':'支出'}</span></td>
+      <td>${t.category}</td><td>${t.item_name || '-'}</td>
+      <td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.cost_basis)}</td>
+      <td class="num" style="font-weight:600;color:${prof>=0?'var(--primary)':'var(--danger)'}">${fmt(prof)}</td>
+      <td><button class="btn-danger" onclick="delTx('${t.id}')">删除</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" class="empty">暂无流水记录</td></tr>';
+}
+
+function openTxModal() {
+  document.getElementById('tDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('tAmt').value = '';
+  document.getElementById('tCost').value = '0';
+  document.getElementById('tName').value = '';
+  document.getElementById('tNotes').value = '';
+  document.getElementById('txModal').classList.add('open');
+}
+async function saveTx() {
+  const { error } = await sb.from('transactions').insert({
+    tx_date: document.getElementById('tDate').value,
+    tx_type: document.getElementById('tType').value,
+    category: document.getElementById('tCat').value,
+    item_name: document.getElementById('tName').value.trim(),
+    amount: parseFloat(document.getElementById('tAmt').value) || 0,
+    cost_basis: parseFloat(document.getElementById('tCost').value) || 0,
+    notes: document.getElementById('tNotes').value.trim() || null
+  });
+  if (error) return alert('保存失败：' + error.message);
+  closeModal('txModal');
+  await refreshAll();
+}
+async function delTx(id) {
+  if (!confirm('确定删除这笔流水？')) return;
+  await sb.from('transactions').delete().eq('id', id);
+  await refreshAll();
+}
+
+function renderBoard() {
+  document.getElementById('boardBody').innerHTML = state.boardings.map(bd => `
+    <tr><td>${bd.check_in_date || '-'}</td><td>${bd.pet_info}</td><td class="num">${fmt(bd.total_price)}</td><td>${bd.notes || '-'}</td></tr>
+  `).join('') || '<tr><td colspan="4" class="empty">暂无寄养记录</td></tr>';
+}
+function openBoardModal() {
+  document.getElementById('bdDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('bdPrice').value = '';
+  document.getElementById('bdPet').value = '';
+  document.getElementById('bdNotes').value = '';
+  document.getElementById('boardModal').classList.add('open');
+}
+async function saveBoard() {
+  const price = parseFloat(document.getElementById('bdPrice').value) || 0;
+  const pet = document.getElementById('bdPet').value.trim();
+  const date = document.getElementById('bdDate').value;
+  if (!pet) return alert('请填写寄养鸟信息');
+  const { error } = await sb.from('boarding_records').insert({ pet_info: pet, check_in_date: date, total_price: price, notes: document.getElementById('bdNotes').value.trim() || null });
+  if (error) return alert('保存失败：' + error.message);
+  await sb.from('transactions').insert({ tx_date: date, tx_type: 'income', category: 'sitter', item_name: pet, amount: price, cost_basis: 0 });
+  closeModal('boardModal');
+  await refreshAll();
+}
+
+function exportAllCSV() {
+  const header = ['id','source_type','vendor','species','mutation_color','gender','status','acquired_or_hatch_date','sold_date','purchase_cost','shipping_cost_allocated','sold_price','notes'];
+  const rows = [header.join(',')];
+  state.birds.forEach(b => {
+    const obj = { ...b, vendor: vendorName(b.vendor_id) };
+    rows.push(header.map(k => `"${String(obj[k] ?? '').replace(/"/g,'""')}"`).join(','));
+  });
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `AngelParrot_Birds_Backup_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+init();
+</script>
+</body>
+</html>
