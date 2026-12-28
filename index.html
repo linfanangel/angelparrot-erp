@@ -559,7 +559,7 @@ function renderDashboard() {
   const yearLabel = year === 'all' ? '全部年份' : `${year} 年`;
   document.getElementById('monthlyTitle').textContent = `${yearLabel} 月度销售与利润汇总 (Jan–Dec)`;
   document.getElementById('speciesQtyTitle').textContent = `${yearLabel} 各品种月度销量 (只数)`;
-  document.getElementById('speciesRevTitle').textContent = `${yearLabel} 各品种月度营收 ($)`;
+  document.getElementById('speciesRevTitle').textContent = `${yearLabel} 各品种月度净利 ($)`;
 
   // 过滤当前年份的数据
   const soldBirds = state.birds.filter(b => b.status === 'sold' && matchYear(b.sold_date || b.acquired_or_hatch_date, year));
@@ -644,7 +644,8 @@ function renderDashboard() {
     if (m < 0 || m > 11) return;
     const sp = (b.species || 'Other').trim();
     qtyMap[m][sp] = (qtyMap[m][sp] || 0) + 1;
-    revMap[m][sp] = (revMap[m][sp] || 0) + (Number(b.sold_price) || 0);
+    revMap[m][sp] = (revMap[m][sp] || 0) + ((Number(b.sold_price) || 0) - (Number(b.purchase_cost) || 0) - (Number(b.shipping_cost_allocated) || 0));
+
   });
 
   if (speciesList.length === 0) {
