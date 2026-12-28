@@ -561,8 +561,8 @@ function renderDashboard() {
   document.getElementById('speciesQtyTitle').textContent = `${yearLabel} 各品种月度销量 (只数)`;
   document.getElementById('speciesRevTitle').textContent = `${yearLabel} 各品种月度净利 ($)`;
 
-  // 过滤当前年份的数据
-  const soldBirds = state.birds.filter(b => b.status === 'sold' && matchYear(b.sold_date || b.acquired_or_hatch_date, year));
+  // 过滤当前年份的数据（销售只认 sold_date）
+  const soldBirds = state.birds.filter(b => b.status === 'sold' && b.sold_date && matchYear(b.sold_date, year));
   const deceased = state.birds.filter(b => b.status === 'deceased' && matchYear(b.acquired_or_hatch_date, year));
   const txsY = state.txs.filter(t => matchYear(t.tx_date, year));
 
@@ -580,10 +580,10 @@ function renderDashboard() {
     <div class="kpi-card"><div class="kpi-label">${yearLabel} 真实综合净利</div><div class="kpi-val green">${fmt(netProfit)}</div><div class="kpi-sub">已扣除运费/损耗/开销</div></div>
   `;
 
-  // 1. 月度汇总 (Jan-Dec)
+  // 1. 月度汇总 (Jan-Dec) — 点击月份跳转明细
   const monthly = Array.from({ length: 12 }, () => ({ qty: 0, birdRev: 0, birdProf: 0, supplyRev: 0, supplyProf: 0, sitterRev: 0, otherInc: 0, exp: 0, loss: 0 }));
   soldBirds.forEach(b => {
-    const m = getMonthIdx(b.sold_date || b.acquired_or_hatch_date);
+    const m = getMonthIdx(b.sold_date);
     if (m >= 0 && m < 12) {
       monthly[m].qty += 1;
       monthly[m].birdRev += Number(b.sold_price) || 0;
@@ -605,6 +605,8 @@ function renderDashboard() {
     else if (t.category !== 'bird_sale') { monthly[m].otherInc += (amt - cost); }
   });
 
+  const mLink = (mName, mIdx) => `<a href="javascript:void(0)" onclick="jumpToMonth('${year}', '${String(mIdx+1).padStart(2,'0')}')" style="color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;">${mName}</a>`;
+
   let tQty=0, tBRev=0, tSup=0, tSit=0, tRev=0, tExp=0, tNet=0;
   document.getElementById('dashMonthlyBody').innerHTML = monthly.map((row, idx) => {
     const rev = row.birdRev + row.supplyRev + row.sitterRev;
@@ -612,7 +614,7 @@ function renderDashboard() {
     const inc = row.birdProf + row.supplyProf + row.otherInc - out;
     tQty += row.qty; tBRev += row.birdRev; tSup += row.supplyRev; tSit += row.sitterRev; tRev += rev; tExp += out; tNet += inc;
     return `<tr>
-      <td><b>${MONTHS[idx]}</b></td>
+      <td>${mLink(MONTHS[idx], idx)}</td>
       <td class="num">${row.qty}</td>
       <td class="num">${fmt(row.birdRev)}</td>
       <td class="num">${fmt(row.supplyRev)}</td>
@@ -632,7 +634,7 @@ function renderDashboard() {
     <td class="num" style="color:${tNet>=0?'var(--primary)':'var(--danger)'}">${fmt(tNet)}</td>
   </tr>`;
 
-  // 2 & 3. 各品种月度销量与营收表
+  // 2 & 3. 各品种月度销量与净利表
   const speciesSet = new Set();
   soldBirds.forEach(b => speciesSet.add((b.species || 'Other').trim()));
   const speciesList = Array.from(speciesSet).sort();
@@ -640,12 +642,11 @@ function renderDashboard() {
   const qtyMap = Array.from({ length: 12 }, () => ({}));
   const revMap = Array.from({ length: 12 }, () => ({}));
   soldBirds.forEach(b => {
-    const m = getMonthIdx(b.sold_date || b.acquired_or_hatch_date);
+    const m = getMonthIdx(b.sold_date);
     if (m < 0 || m > 11) return;
     const sp = (b.species || 'Other').trim();
     qtyMap[m][sp] = (qtyMap[m][sp] || 0) + 1;
     revMap[m][sp] = (revMap[m][sp] || 0) + ((Number(b.sold_price) || 0) - (Number(b.purchase_cost) || 0) - (Number(b.shipping_cost_allocated) || 0));
-
   });
 
   if (speciesList.length === 0) {
@@ -663,7 +664,7 @@ function renderDashboard() {
         return `<td class="num">${val || 0}</td>`;
       }).join('');
       grandQty += rowSum;
-      return `<tr><td><b>${mName}</b></td>${tds}<td class="num"><b>${rowSum}</b></td></tr>`;
+      return `<tr><td>${mLink(mName, mIdx)}</td>${tds}<td class="num"><b>${rowSum}</b></td></tr>`;
     }).join('');
     const qtyFoot = `<tr class="total-row"><td>Total</td>${speciesList.map(sp => `<td class="num">${qtyTotals[sp]||0}</td>`).join('')}<td class="num">${grandQty}</td></tr>`;
     document.getElementById('dashSpeciesQtyTable').innerHTML = thead + '<tbody>' + qtyRows + qtyFoot + '</tbody>';
@@ -677,7 +678,7 @@ function renderDashboard() {
         return `<td class="num">${fmt(val)}</td>`;
       }).join('');
       grandRev += rowSum;
-      return `<tr><td><b>${mName}</b></td>${tds}<td class="num"><b>${fmt(rowSum)}</b></td></tr>`;
+      return `<tr><td>${mLink(mName, mIdx)}</td>${tds}<td class="num"><b>${fmt(rowSum)}</b></td></tr>`;
     }).join('');
     const revFoot = `<tr class="total-row"><td>Total</td>${speciesList.map(sp => `<td class="num">${fmt(revTotals[sp]||0)}</td>`).join('')}<td class="num">${fmt(grandRev)}</td></tr>`;
     document.getElementById('dashSpeciesRevTable').innerHTML = thead + '<tbody>' + revRows + revFoot + '</tbody>';
@@ -685,11 +686,11 @@ function renderDashboard() {
 
   // 4. 跨年对比表
   const allYearsSet = new Set();
-  state.birds.forEach(b => { const y = getYear(b.sold_date || b.acquired_or_hatch_date); if (y) allYearsSet.add(y); });
+  state.birds.filter(b => b.status === 'sold' && b.sold_date).forEach(b => { const y = getYear(b.sold_date); if (y) allYearsSet.add(y); });
   state.txs.forEach(t => { const y = getYear(t.tx_date); if (y) allYearsSet.add(y); });
   const allYears = Array.from(allYearsSet).sort();
   document.getElementById('dashYearlyBody').innerHTML = allYears.map(y => {
-    const sbY = state.birds.filter(b => b.status === 'sold' && getYear(b.sold_date || b.acquired_or_hatch_date) === y);
+    const sbY = state.birds.filter(b => b.status === 'sold' && b.sold_date && getYear(b.sold_date) === y);
     const dcY = state.birds.filter(b => b.status === 'deceased' && getYear(b.acquired_or_hatch_date) === y);
     const txY = state.txs.filter(t => getYear(t.tx_date) === y);
     const br = sbY.reduce((s, b) => s + (Number(b.sold_price)||0), 0);
@@ -943,6 +944,19 @@ function exportAllCSV() {
   a.download = `angelparrot-erp-backup-${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
+function jumpToMonth(year, month) {
+  // 1. 切换到「鸟只档案与销售」标签页
+  const birdTab = document.querySelector('[onclick*="birds"]') || document.querySelector('.tab-btn[data-tab="birds"]');
+  if (birdTab) birdTab.click();
+  // 2. 自动填好年份和月份下拉框
+  const bfYear = document.getElementById('bfYear');
+  const bfMonth = document.getElementById('bfMonth');
+  if (bfYear) bfYear.value = year;
+  if (bfMonth) bfMonth.value = month;
+  // 3. 重新渲染明细列表
+  if (typeof renderBirds === 'function') renderBirds();
+}
+
 
 init();
 </script>
