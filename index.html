@@ -369,6 +369,10 @@
       <div class="field"><label>标价/挂牌价 ($)</label><input type="number" step="0.01" id="bAsk"></div>
       <div class="field"><label>实际成交价 ($)</label><input type="number" step="0.01" id="bSoldPrice"></div>
       <div class="field full"><label>备注 / AACC脚环号</label><input id="bNotes"></div>
+      <div class="field"><label>买家姓名 (可选)</label><input type="text" id="bBuyerName" placeholder="姓名/昵称"></div>
+      <div class="field"><label>联系方式 (可选)</label><input type="text" id="bBuyerContact" placeholder="电话或邮箱"></div>
+      <div class="field"><label>所在城市 (可选)</label><input type="text" id="bBuyerCity" placeholder="如 Abbotsford"></div>
+
     </div>
     <div class="modal-actions">
       <button class="btn-outline" onclick="closeModal('birdModal')">取消</button>
@@ -748,7 +752,8 @@ function renderBirds() {
     if (mf !== 'all' && d.slice(5, 7) !== mf) return false;
     if (vf !== 'all' && b.vendor_id !== vf) return false;
     if (sf !== 'all' && b.status !== sf) return false;
-    if (q && !`${b.species} ${b.mutation_color} ${b.band_id} ${b.notes}`.toLowerCase().includes(q)) return false;
+    if (q && !`${b.species} ${b.mutation_color} ${b.band_id} ${b.notes} ${b.buyer_name||''} ${b.buyer_contact||''} ${b.buyer_city||''}`.toLowerCase().includes(q)) return false;
+
     return true;
   });
   document.getElementById('birdsBody').innerHTML = list.map(b => {
@@ -783,6 +788,9 @@ function openBirdModal(id = null) {
   document.getElementById('bAsk').value = b.asking_price ?? '';
   document.getElementById('bSoldPrice').value = b.sold_price ?? '';
   document.getElementById('bNotes').value = b.notes || '';
+  document.getElementById('bBuyerName').value = b ? (b.buyer_name || '') : '';
+  document.getElementById('bBuyerContact').value = b ? (b.buyer_contact || '') : '';
+  document.getElementById('bBuyerCity').value = b ? (b.buyer_city || '') : '';
   document.getElementById('birdModal').classList.add('open');
 }
 
@@ -801,6 +809,10 @@ async function saveBird() {
     asking_price: document.getElementById('bAsk').value ? parseFloat(document.getElementById('bAsk').value) : null,
     sold_price: document.getElementById('bSoldPrice').value ? parseFloat(document.getElementById('bSoldPrice').value) : null,
     notes: document.getElementById('bNotes').value.trim() || null,
+    buyer_name: document.getElementById('bBuyerName').value.trim() || null,
+    buyer_contact: document.getElementById('bBuyerContact').value.trim() || null,
+    buyer_city: document.getElementById('bBuyerCity').value.trim() || null,
+
   };
   if (!payload.species) return alert('请填写品种');
   if (editingBird) {
