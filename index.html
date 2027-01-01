@@ -258,9 +258,17 @@
         <table>
           <thead>
             <tr>
-              <th>来源/Vendor</th><th>品种</th><th>羽色/变异</th><th>性别</th><th>状态</th>
-              <th>进货/孵化日</th><th>售出日</th><th class="num">鸟商价</th><th class="num">平摊运费</th>
-              <th class="num">成交价</th><th class="num">净毛利</th><th>操作</th>
+              <th>来源/Vendor</th>
+              <th>品种</th>
+              <th>羽色/变异</th>
+              <th>性别</th>
+              <th>状态</th>
+              <th>进货/孵化日</th>
+              <<th onclick="toggleBirdDateSort()" style="cursor:pointer;user-select:none;" title="点击切换升序/降序">售出日 <span id="birdSortArrow">↓</span></th>
+              <th class="num">鸟商价</th><th class="num">平摊运费</th>
+              <th class="num">成交价</th>
+              <th class="num">净毛利</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody id="birdsBody"></tbody>
@@ -768,6 +776,12 @@ function renderBirds() {
 
     return true;
   });
+    list.sort((a, b) => {
+    const da = a.sold_date || a.acquired_or_hatch_date || '';
+    const db = b.sold_date || b.acquired_or_hatch_date || '';
+    return birdDateAsc ? da.localeCompare(db) : db.localeCompare(da);
+  });
+
   document.getElementById('birdsBody').innerHTML = list.map(b => {
     const landed = (Number(b.purchase_cost)||0) + (Number(b.shipping_cost_allocated)||0);
     const prof = b.status === 'sold' ? ((Number(b.sold_price)||0) - landed) : null;
@@ -986,69 +1000,85 @@ function jumpToMonth(year, month) {
 }
 function openBirthCert() {
   const species = document.getElementById('bSpecies')?.value || 'Parrot';
-  const mutation = document.getElementById('bMutation')?.value || '';
+  // 自动兼容常见羽色输入框 id（bColor / bMutation / bMutationColor）
+  const mutation =
+    document.getElementById('bColor')?.value ||
+    document.getElementById('bMutation')?.value ||
+    document.getElementById('bMutationColor')?.value || '';
   const gender = document.getElementById('bGender')?.value || 'Unknown';
-  const bandId = document.getElementById('bNotes')?.value || '';
+  const bandId = document.getElementById('bBandId')?.value || document.getElementById('bNotes')?.value || '';
   const hatchDate = document.getElementById('bHatchDate')?.value || '';
-  const buyerName = document.getElementById('bBuyerName')?.value || '';
 
   const birdName = prompt('Enter Bird Name (leave blank if unnamed):', '') ?? '';
+  const fullSpecies = mutation ? `${mutation} ${species}` : species;
   const displayHatch = hatchDate || 'Not specified';
   const displayGender = gender === 'Male' ? 'Male (♂)' : gender === 'Female' ? 'Female (♀)' : 'Unknown';
 
   const certHtml = `<!DOCTYPE html>
-    <html lang="en">
-    <head>
-    <meta charset="UTF-8">
-    <title>Birth Certificate - AngelParrot Aviary</title>
-    <style>
-      @page { size: landscape; margin: 12mm; }
-      body { font-family: Georgia, 'Times New Roman', serif; background: #f3f4f6; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; }
-      .cert { width: 820px; background: #fffdf9; border: 10px double #1e5631; padding: 40px 50px; box-sizing: border-box; text-align: center; color: #1f2937; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
-      .brand { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #1e5631; font-weight: bold; }
-      h1 { font-size: 40px; margin: 12px 0 6px; color: #111827; letter-spacing: 1px; }
-      .subtitle { font-size: 15px; font-style: italic; color: #6b7280; margin-bottom: 28px; }
-      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; text-align: left; max-width: 640px; margin: 0 auto 30px; }
-      .row { border-bottom: 1px solid #d1d5db; padding-bottom: 6px; }
-      .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; font-family: system-ui, sans-serif; }
-      .val { font-size: 19px; color: #111827; margin-top: 4px; font-weight: 600; min-height: 24px; }
-      .footer { margin-top: 24px; font-size: 12px; color: #4b5563; line-height: 1.6; border-top: 1px solid #e5e7eb; padding-top: 16px; }
-      .sig-row { display: flex; justify-content: space-between; max-width: 640px; margin: 28px auto 0; font-size: 13px; color: #374151; }
-      .sig { border-top: 1px solid #374151; width: 220px; padding-top: 6px; }
-      .no-print { margin-bottom: 16px; }
-      .btn { background: #1e5631; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; cursor: pointer; }
-      @media print { body { background: #fff; padding: 0; } .cert { box-shadow: none; width: 100%; } .no-print { display: none; } }
-    </style>
-    </head>
-    <body>
-      <div class="no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>
-      <div class="cert">
-        <div class="brand">AngelParrot Aviary · Abbotsford, BC</div>
-        <h1>Birth Certificate</h1>
-        <div class="subtitle">This certifies that the companion bird described below was raised with care at AngelParrot Aviary.</div>
-        <div class="grid">
-          <div class="row"><div class="label">Bird Name</div><div class="val">${birdName || '&nbsp;'}</div></div>
-          <div class="row"><div class="label">Species</div><div class="val">${species}</div></div>
-          <div class="row"><div class="label">Mutation</div><div class="val">${mutation || '&nbsp;'}</div></div>
-          <div class="row"><div class="label">Gender</div><div class="val">${displayGender}</div></div>
-          <div class="row"><div class="label">Hatch Date</div><div class="val">${displayHatch}</div></div>
-          <div class="row"><div class="label">Band ID</div><div class="val">${bandId || '&nbsp;'}</div></div>
-          <div class="row" style="grid-column:span 2;"><div class="label">Proud Owner</div><div class="val">${buyerName || '&nbsp;'}</div></div>
-        </div>
-        <div class="sig-row">
-          <div class="sig">Breeder Signature · AngelParrot Aviary</div>
-          <div class="sig">Date Issued: ${new Date().toISOString().slice(0, 10)}</div>
-        </div>
-        <div class="footer">
-          Contact: angelparrotaviary@gmail.com · Fully weaned companion birds · 7-day health guarantee (direct return required)
-        </div>
-      </div>
-    </body>
-    </html>`;
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Birth Certificate - AngelParrot Aviary</title>
+<style>
+  @page { size: landscape; margin: 12mm; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #f3f4f6; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; }
+  .cert { width: 820px; background: #fffdf9; border: 10px double #1e5631; padding: 44px 56px; box-sizing: border-box; text-align: center; color: #1f2937; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+  .brand { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #1e5631; font-weight: bold; }
+  h1 { font-size: 42px; margin: 12px 0 8px; color: #1e5631; letter-spacing: 1px; }
+  .intro { font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: #4b5563; margin-top: 18px; }
+  .bird-name { font-size: 32px; font-weight: bold; color: #111827; margin: 10px 0 16px; min-height: 38px; border-bottom: 1px dashed #d1d5db; display: inline-block; padding: 0 36px 4px; }
+  .statement { font-size: 17px; color: #374151; line-height: 1.7; margin-bottom: 28px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 40px; text-align: left; max-width: 600px; margin: 0 auto 30px; }
+  .row { border-bottom: 1px solid #d1d5db; padding-bottom: 6px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; font-family: system-ui, sans-serif; }
+  .val { font-size: 18px; color: #111827; margin-top: 4px; font-weight: 600; min-height: 22px; }
+  .certify-line { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #4b5563; margin-top: 18px; font-weight: bold; }
+  .sig-row { display: flex; justify-content: space-between; max-width: 600px; margin: 36px auto 0; font-size: 13px; color: #374151; }
+  .sig { border-top: 1px solid #374151; width: 220px; padding-top: 6px; }
+  .footer { margin-top: 22px; font-size: 12px; color: #6b7280; }
+  .no-print { margin-bottom: 16px; }
+  .btn { background: #1e5631; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+  @media print { body { background: #fff; padding: 0; } .cert { box-shadow: none; width: 100%; } .no-print { display: none; } }
+</style>
+</head>
+<body>
+  <div class="no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>
+  <div class="cert">
+    <div class="brand">AngelParrot Aviary · Abbotsford, BC</div>
+    <h1>Birth Certificate</h1>
+    <div class="intro">This is to certify that</div>
+    <div class="bird-name">${birdName || '&nbsp;'}</div>
+    <div class="statement">
+      was hatched on <b>${displayHatch}</b> at <b>AngelParrot Aviary</b><br>
+      located in <b>Abbotsford, BC</b>
+    </div>
+    <div class="grid">
+      <div class="row"><div class="label">Species &amp; Mutation</div><div class="val">${fullSpecies}</div></div>
+      <div class="row"><div class="label">Gender</div><div class="val">${displayGender}</div></div>
+      <div class="row"><div class="label">Closed Band No.</div><div class="val">${bandId || 'N/A'}</div></div>
+      <div class="row"><div class="label">Hatch Date</div><div class="val">${displayHatch}</div></div>
+    </div>
+    <div class="certify-line">This information is certified by AngelParrot Aviary</div>
+    <div class="sig-row">
+      <div class="sig">Breeder Signature</div>
+      <div class="sig">Date Issued: ${new Date().toISOString().slice(0, 10)}</div>
+    </div>
+    <div class="footer">Contact: angelparrotaviary@gmail.com</div>
+  </div>
+</body>
+</html>`;
 
   const win = window.open('', '_blank');
   win.document.write(certHtml);
   win.document.close();
+}
+
+let birdDateAsc = false; // 默认 false = 降序（最新日期在最上面）
+function toggleBirdDateSort() {
+  birdDateAsc = !birdDateAsc;
+  const arrow = document.getElementById('birdSortArrow');
+  if (arrow) arrow.textContent = birdDateAsc ? '↑' : '↓';
+  renderBirds();
 }
 
 
