@@ -388,6 +388,7 @@
     <div class="modal-actions">
       <button class="btn-outline" onclick="closeModal('birdModal')">取消</button>
       <button class="btn-primary" onclick="saveBird()">保存</button>
+      <button class="btn-outline" style="color:var(--primary);border-color:var(--primary);" onclick="openBirthCert()">生成出生证明</button>
     </div>
   </div>
 </div>
@@ -982,6 +983,72 @@ function jumpToMonth(year, month) {
   if (bfMonth) bfMonth.value = month;
   // 3. 重新渲染明细列表
   if (typeof renderBirds === 'function') renderBirds();
+}
+function openBirthCert() {
+  const species = document.getElementById('bSpecies')?.value || 'Parrot';
+  const mutation = document.getElementById('bMutation')?.value || '';
+  const gender = document.getElementById('bGender')?.value || 'Unknown';
+  const bandId = document.getElementById('bNotes')?.value || '';
+  const hatchDate = document.getElementById('bHatchDate')?.value || '';
+  const buyerName = document.getElementById('bBuyerName')?.value || '';
+
+  const birdName = prompt('Enter Bird Name (leave blank if unnamed):', '') ?? '';
+  const displayHatch = hatchDate || 'Not specified';
+  const displayGender = gender === 'Male' ? 'Male (♂)' : gender === 'Female' ? 'Female (♀)' : 'Unknown';
+
+  const certHtml = `<!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="UTF-8">
+    <title>Birth Certificate - AngelParrot Aviary</title>
+    <style>
+      @page { size: landscape; margin: 12mm; }
+      body { font-family: Georgia, 'Times New Roman', serif; background: #f3f4f6; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; }
+      .cert { width: 820px; background: #fffdf9; border: 10px double #1e5631; padding: 40px 50px; box-sizing: border-box; text-align: center; color: #1f2937; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+      .brand { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #1e5631; font-weight: bold; }
+      h1 { font-size: 40px; margin: 12px 0 6px; color: #111827; letter-spacing: 1px; }
+      .subtitle { font-size: 15px; font-style: italic; color: #6b7280; margin-bottom: 28px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; text-align: left; max-width: 640px; margin: 0 auto 30px; }
+      .row { border-bottom: 1px solid #d1d5db; padding-bottom: 6px; }
+      .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; font-family: system-ui, sans-serif; }
+      .val { font-size: 19px; color: #111827; margin-top: 4px; font-weight: 600; min-height: 24px; }
+      .footer { margin-top: 24px; font-size: 12px; color: #4b5563; line-height: 1.6; border-top: 1px solid #e5e7eb; padding-top: 16px; }
+      .sig-row { display: flex; justify-content: space-between; max-width: 640px; margin: 28px auto 0; font-size: 13px; color: #374151; }
+      .sig { border-top: 1px solid #374151; width: 220px; padding-top: 6px; }
+      .no-print { margin-bottom: 16px; }
+      .btn { background: #1e5631; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+      @media print { body { background: #fff; padding: 0; } .cert { box-shadow: none; width: 100%; } .no-print { display: none; } }
+    </style>
+    </head>
+    <body>
+      <div class="no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>
+      <div class="cert">
+        <div class="brand">AngelParrot Aviary · Abbotsford, BC</div>
+        <h1>Birth Certificate</h1>
+        <div class="subtitle">This certifies that the companion bird described below was raised with care at AngelParrot Aviary.</div>
+        <div class="grid">
+          <div class="row"><div class="label">Bird Name</div><div class="val">${birdName || '&nbsp;'}</div></div>
+          <div class="row"><div class="label">Species</div><div class="val">${species}</div></div>
+          <div class="row"><div class="label">Mutation</div><div class="val">${mutation || '&nbsp;'}</div></div>
+          <div class="row"><div class="label">Gender</div><div class="val">${displayGender}</div></div>
+          <div class="row"><div class="label">Hatch Date</div><div class="val">${displayHatch}</div></div>
+          <div class="row"><div class="label">Band ID</div><div class="val">${bandId || '&nbsp;'}</div></div>
+          <div class="row" style="grid-column:span 2;"><div class="label">Proud Owner</div><div class="val">${buyerName || '&nbsp;'}</div></div>
+        </div>
+        <div class="sig-row">
+          <div class="sig">Breeder Signature · AngelParrot Aviary</div>
+          <div class="sig">Date Issued: ${new Date().toISOString().slice(0, 10)}</div>
+        </div>
+        <div class="footer">
+          Contact: angelparrotaviary@gmail.com · Fully weaned companion birds · 7-day health guarantee (direct return required)
+        </div>
+      </div>
+    </body>
+    </html>`;
+
+  const win = window.open('', '_blank');
+  win.document.write(certHtml);
+  win.document.close();
 }
 
 
