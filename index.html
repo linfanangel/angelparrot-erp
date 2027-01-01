@@ -362,7 +362,8 @@
           <option value="pending_review">pending_review (待核对)</option>
         </select>
       </div>
-      <div class="field"><label>进货/孵化日期</label><input type="date" id="bAcqDate"></div>
+      <div class="field"><label>进货日期 (对账用)</label><input type="date" id="bAcqDate"></div>
+      <div class="field"><label>孵化日期 / 生日 (可选)</label><input type="date" id="bHatchDate"></div>
       <div class="field"><label>售出日期</label><input type="date" id="bSoldDate"></div>
       <div class="field"><label>鸟商单价 ($)</label><input type="number" step="0.01" id="bCost" value="0"></div>
       <div class="field"><label>平摊运费 ($)</label><input type="number" step="0.01" id="bShip" value="0"></div>
@@ -372,7 +373,17 @@
       <div class="field"><label>买家姓名 (可选)</label><input type="text" id="bBuyerName" placeholder="姓名/昵称"></div>
       <div class="field"><label>联系方式 (可选)</label><input type="text" id="bBuyerContact" placeholder="电话或邮箱"></div>
       <div class="field"><label>所在城市 (可选)</label><input type="text" id="bBuyerCity" placeholder="如 Abbotsford"></div>
-
+      <div class="field"><label>客户来源 (可选)</label>
+          <select id="bBuyerSource">
+            <option value="">-- 未选择 --</option>
+            <option value="Kijiji">Kijiji</option>
+            <option value="Facebook">Facebook</option>
+            <option value="小红书">小红书</option>
+            <option value="电话">电话</option>
+            <option value="老客户/转介绍">老客户/转介绍</option>
+            <option value="网站/其他">网站/其他</option>
+          </select>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn-outline" onclick="closeModal('birdModal')">取消</button>
@@ -752,7 +763,7 @@ function renderBirds() {
     if (mf !== 'all' && d.slice(5, 7) !== mf) return false;
     if (vf !== 'all' && b.vendor_id !== vf) return false;
     if (sf !== 'all' && b.status !== sf) return false;
-    if (q && !`${b.species} ${b.mutation_color} ${b.band_id} ${b.notes} ${b.buyer_name||''} ${b.buyer_contact||''} ${b.buyer_city||''}`.toLowerCase().includes(q)) return false;
+    if (q && !`${b.species} ${b.mutation_color} ${b.band_id} ${b.notes} ${b.buyer_name||''} ${b.buyer_contact||''} ${b.buyer_city||''} ${b.buyer_source||''}`.toLowerCase().includes(q)) return false;
 
     return true;
   });
@@ -782,6 +793,8 @@ function openBirdModal(id = null) {
   document.getElementById('bGender').value = b.gender || 'Unknown';
   document.getElementById('bStatus').value = b.status || 'in_stock';
   document.getElementById('bAcqDate').value = b.acquired_or_hatch_date || '';
+  document.getElementById('bHatchDate').value = b ? (b.hatch_date || '') : '';
+  document.getElementById('bBuyerSource').value = b ? (b.buyer_source || '') : '';
   document.getElementById('bSoldDate').value = b.sold_date || '';
   document.getElementById('bCost').value = b.purchase_cost ?? 0;
   document.getElementById('bShip').value = b.shipping_cost_allocated ?? 0;
@@ -803,6 +816,8 @@ async function saveBird() {
     gender: document.getElementById('bGender').value,
     status: document.getElementById('bStatus').value,
     acquired_or_hatch_date: document.getElementById('bAcqDate').value || null,
+    hatch_date: document.getElementById('bHatchDate').value || null,
+    buyer_source: document.getElementById('bBuyerSource').value || null,
     sold_date: document.getElementById('bSoldDate').value || null,
     purchase_cost: parseFloat(document.getElementById('bCost').value) || 0,
     shipping_cost_allocated: parseFloat(document.getElementById('bShip').value) || 0,
